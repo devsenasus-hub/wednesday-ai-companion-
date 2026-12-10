@@ -7,6 +7,7 @@ import chatRoutes from './routes/chatRoutes.js';
 validateEnv();
 
 const app = express();
+app.set('trust proxy', 1);
 
 app.use(
   cors({
@@ -43,7 +44,12 @@ app.use((err, _req, res, _next) => {
   });
 });
 
-app.listen(config.port, () => {
-  console.log(`WEDNESDAY backend running on http://localhost:${config.port}`);
-  console.log(`Chat model: ${config.geminiModel} | Image model: ${config.geminiImageModel}`);
-});
+
+if (!process.env.VERCEL) {
+  app.listen(config.port, () => {
+    console.log(`WEDNESDAY backend running on http://localhost:${config.port}`);
+    console.log(`Chat model: ${config.geminiModel} | Image model: ${config.geminiImageModel}`);
+  });
+}
+
+export default app;
