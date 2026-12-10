@@ -1,0 +1,74 @@
+:root,
+[data-theme='dark'] {
+  --bg-primary: #0b0d14;
+  --bg-secondary: #111420;
+  --bg-elevated: #171b2b;
+  --bg-hover: rgba(129, 140, 248, 0.08);
+  --bg-active: rgba(99, 102, 241, 0.16);
+  --bg-user-bubble: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  --bg-ai-bubble: rgba(23, 27, 43, 0.65);
+  --bg-input: #141826;
+  --bg-code-header: #1e2336;
+  --bg-code: #0f121d;
+  --bg-backdrop: rgba(4, 6, 12, 0.68);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-on-accent: #ffffff;
+
+  --border-subtle: rgba(148, 163, 184, 0.12);
+  --border-strong: rgba(148, 163, 184, 0.22);
+  --border-focus: rgba(129, 140, 248, 0.55);
+
+  --accent-primary: #6366f1;
+  --accent-secondary: #8b5cf6;
+  --accent-glow: rgba(99, 102, 241, 0.18);
+
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --success: #10b981;
+  --success-bg: rgba(16, 185, 129, 0.12);
+  --warning: #f59e0b;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.42);
+  --shadow-glow: 0 0 32px rgba(99, 102, 241, 0.15);
+}
+
+[data-theme='light'] {
+  --bg-primary: #f8fafc;
+  --bg-secondary: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --bg-hover: rgba(99, 102, 241, 0.07);
+  --bg-active: rgba(99, 102, 241, 0.12);
+  --bg-user-bubble: linear-gradient(135deg, #4f46e5 0%, #6d28d9 100%);
+  --bg-ai-bubble: #ffffff;
+  --bg-input: #ffffff;
+  --bg-code-header: #e2e8f0;
+  --bg-code: #f8fafc;
+  --bg-backdrop: rgba(15, 23, 42, 0.35);
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-on-accent: #ffffff;
+
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --border-focus: rgba(79, 70, 229, 0.5);
+
+  --accent-primary: #4f46e5;
+  --accent-secondary: #7c3aed;
+  --accent-glow: rgba(79, 70, 229, 0.1);
+
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.08);
+  --success: #059669;
+  --success-bg: rgba(5, 150, 105, 0.1);
+  --warning: #d97706;
+
+  --shadow-sm: 0 1px 4px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --shadow-glow: 0 0 24px rgba(79, 70, 229, 0.08);
+}
