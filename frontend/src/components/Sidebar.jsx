@@ -94,28 +94,16 @@ export default function Sidebar({
           <div className="brand-row">
             <div className="brand-logo">
               <div className="brand-icon" aria-hidden="true">
-                <svg
-                  width="19"
-                  height="19"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M3.5 6.5L7.8 18L12 9.5L16.2 18L20.5 6.5"
-                    stroke="url(#wednesdaySilver)"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <defs>
-                    <linearGradient id="wednesdaySilver" x1="3.5" y1="6.5" x2="20.5" y2="18" gradientUnits="userSpaceOnUse">
-                      <stop stopColor="#FFFFFF" />
-                      <stop offset="0.55" stopColor="#E9D5FF" />
-                      <stop offset="1" stopColor="#CBD5E1" />
-                    </linearGradient>
-                  </defs>
-                </svg>
+                <img
+                  src="/logo.png"
+                  alt="Wednesday Logo"
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    borderRadius: 'inherit',
+                  }}
+                />
               </div>
               <div className="brand-text">
                 <span className="brand-name">WEDNESDAY</span>
@@ -303,4 +291,4 @@ export default function Sidebar({
       </aside>
     </>
   );
-              }
+            }
