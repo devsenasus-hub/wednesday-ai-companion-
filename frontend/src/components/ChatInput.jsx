@@ -1,7 +1,39 @@
-import { useEffect, useRef } from 'react';
-import { ArrowUp, FileText, ImageIcon, Paperclip, Square, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowUp,
+  Code2,
+  FileText,
+  HeartHandshake,
+  ImageIcon,
+  Languages,
+  Paperclip,
+  Sparkles,
+  Square,
+  X,
+} from 'lucide-react';
 
 const MAX_FILE_SIZE_MB = 8;
+
+const QUICK_VIBES = [
+  {
+    id: 'bestie',
+    label: 'Bestie Vibe',
+    icon: HeartHandshake,
+    prefix: 'Act like my supportive bestie and reply warmly: ',
+  },
+  {
+    id: 'hinglish',
+    label: 'Hinglish',
+    icon: Languages,
+    prefix: 'Reply in natural, casual Hinglish: ',
+  },
+  {
+    id: 'code',
+    label: 'Code Pro',
+    icon: Code2,
+    prefix: 'Give me clean, production-ready code for: ',
+  },
+];
 
 function readFileAsBase64(file) {
   return new Promise((resolve, reject) => {
@@ -38,6 +70,7 @@ export default function ChatInput({
 }) {
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -46,18 +79,8 @@ export default function ChatInput({
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, [value]);
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      if (!isGenerating && (value.trim() || attachments.length > 0)) {
-        onSend();
-      }
-    }
-  };
-
-  const handleFileChange = async (e) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
+  const processFiles = async (fileList) => {
+    const files = Array.from(fileList || []);
     if (files.length === 0) return;
 
     const validFiles = [];
@@ -79,18 +102,108 @@ export default function ChatInput({
     }
   };
 
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!isGenerating && (value.trim() || attachments.length > 0)) {
+        onSend();
+      }
+    }
+  };
+
+  const handleFileChange = async (e) => {
+    const files = e.target.files;
+    await processFiles(files);
+    e.target.value = '';
+  };
+
+  const handleDrop = async (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (isGenerating || imageMode) return;
+    if (e.dataTransfer?.files?.length) {
+      await processFiles(e.dataTransfer.files);
+    }
+  };
+
+  const handlePaste = async (e) => {
+    if (isGenerating || imageMode) return;
+    const items = Array.from(e.clipboardData?.items || []);
+    const imageFiles = items
+      .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+      .map((item) => item.getAsFile())
+      .filter(Boolean);
+
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      await processFiles(imageFiles);
+    }
+  };
+
+  const applyVibePrefix = (prefix) => {
+    if (imageMode) onToggleImageMode();
+    const current = value.trim();
+    const nextVal = current.startsWith(prefix.trim()) ? current : `${prefix}${current}`;
+    onChange(nextVal);
+    textareaRef.current?.focus();
+  };
+
   const canSend =
     (Boolean(value.trim()) || (!imageMode && attachments.length > 0)) &&
     !isGenerating &&
     !disabled;
 
   return (
-    <section className="input-section">
+    <section
+      className="input-section"
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!isGenerating && !imageMode) setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={handleDrop}
+    >
       <div className="input-container">
+        {/* Interactive Quick-Vibe Pills */}
+        {!isGenerating && (
+          <div className="quick-vibe-bar" role="toolbar" aria-label="Quick styles">
+            {QUICK_VIBES.map((vibe) => {
+              const Icon = vibe.icon;
+              return (
+                <button
+                  key={vibe.id}
+                  type="button"
+                  className="vibe-chip"
+                  onClick={() => applyVibePrefix(vibe.prefix)}
+                >
+                  <Icon size={13} />
+                  <span>{vibe.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className={`vibe-chip imagine ${imageMode ? 'active' : ''}`}
+              onClick={onToggleImageMode}
+            >
+              <Sparkles size={13} />
+              <span>{imageMode ? 'Image Studio: ON' : 'Imagine Art'}</span>
+            </button>
+          </div>
+        )}
+
         {imageMode && (
           <div className="image-mode-banner">
             <ImageIcon size={14} />
             <span>Image Generation Mode — describe what you want Wednesday to create</span>
+            <button
+              type="button"
+              className="banner-close-btn"
+              onClick={onToggleImageMode}
+              aria-label="Exit image mode"
+            >
+              <X size={13} />
+            </button>
           </div>
         )}
 
@@ -123,7 +236,7 @@ export default function ChatInput({
           </div>
         )}
 
-        <div className="input-box">
+        <div className={`input-box ${isDragging ? 'dragging' : ''}`}>
           <input
             ref={fileInputRef}
             type="file"
@@ -162,10 +275,13 @@ export default function ChatInput({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
             placeholder={
-              imageMode
-                ? 'Describe an image to generate...'
-                : 'Message Wednesday (or type /imagine ...)'
+              isDragging
+                ? 'Drop files here to attach...'
+                : imageMode
+                  ? 'Describe an image to generate...'
+                  : 'Message Wednesday (or type /imagine ...)'
             }
             aria-label="Message Wednesday"
             disabled={disabled}
@@ -190,7 +306,7 @@ export default function ChatInput({
               title={imageMode ? 'Generate image' : 'Send message'}
               aria-label="Send message"
             >
-              <ArrowUp size={18} />
+              <ArrowUp size={18} strokeWidth={2.4} />
             </button>
           )}
         </div>
@@ -201,4 +317,4 @@ export default function ChatInput({
       </div>
     </section>
   );
-}
+          }
