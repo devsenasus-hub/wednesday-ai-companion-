@@ -20,6 +20,15 @@ import {
 } from './utils/storage';
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(() => {
+    try {
+      return !sessionStorage.getItem('wednesday_booted');
+    } catch {
+      return true;
+    }
+  });
+  const [splashHiding, setSplashHiding] = useState(false);
+
   const [conversations, setConversations] = useState(() => loadConversations());
   const [activeChatId, setActiveChatId] = useState(() => {
     const savedId = loadActiveChatId();
@@ -44,6 +53,23 @@ export default function App() {
   const abortControllerRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const userScrolledUpRef = useRef(false);
+
+  useEffect(() => {
+    if (!showSplash) return;
+    const t1 = setTimeout(() => setSplashHiding(true), 1250);
+    const t2 = setTimeout(() => {
+      setShowSplash(false);
+      try {
+        sessionStorage.setItem('wednesday_booted', '1');
+      } catch {
+        // Ignore storage errors
+      }
+    }, 1650);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [showSplash]);
 
   const activeChat = useMemo(
     () => conversations.find((c) => c.id === activeChatId) || null,
@@ -88,7 +114,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 5000);
+    const timer = setTimeout(() => setToast(null), 4500);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -456,7 +482,20 @@ export default function App() {
   const messages = activeChat?.messages || [];
 
   return (
-    <div className="app-layout">
+    <div className={`app-layout ${isGenerating ? 'is-busy' : ''} ${imageMode ? 'is-imagine' : ''}`}>
+      {showSplash && (
+        <div className={`wednesday-splash ${splashHiding ? 'hide' : ''}`} aria-hidden="true">
+          <div className="splash-ring-wrap">
+            <div className="splash-ring" />
+            <div className="splash-emblem">W</div>
+          </div>
+          <div className="splash-wordmark">WEDNESDAY</div>
+          <div className="splash-bar">
+            <div className="splash-bar-fill" />
+          </div>
+        </div>
+      )}
+
       <Toast toast={toast} onClose={() => setToast(null)} />
 
       <Sidebar
@@ -533,4 +572,4 @@ export default function App() {
       </main>
     </div>
   );
-        }
+          }
