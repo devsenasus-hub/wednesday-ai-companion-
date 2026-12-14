@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Check,
   MessageSquare,
@@ -7,7 +7,6 @@ import {
   Pencil,
   Plus,
   Search,
-  Sparkles,
   Sun,
   Trash2,
   X,
@@ -30,6 +29,22 @@ export default function Sidebar({
   const [editingId, setEditingId] = useState(null);
   const [editingTitle, setEditingTitle] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
+
+  // Touch swipe-to-close support for Android/Mobile
+  const touchStartX = useRef(null);
+
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+
+  const handleTouchEnd = (e) => {
+    if (touchStartX.current === null) return;
+    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
+    if (deltaX < -65 && window.innerWidth <= 768) {
+      onClose();
+    }
+    touchStartX.current = null;
+  };
 
   const filteredConversations = conversations.filter((chat) => {
     const q = searchQuery.trim().toLowerCase();
@@ -69,12 +84,38 @@ export default function Sidebar({
     <>
       {isOpen && <div className="sidebar-backdrop" onClick={onClose} aria-hidden="true" />}
 
-      <aside className={`sidebar ${isOpen ? '' : 'collapsed'}`} aria-label="Chat history">
+      <aside
+        className={`sidebar ${isOpen ? '' : 'collapsed'}`}
+        aria-label="Chat history"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         <div className="sidebar-top">
           <div className="brand-row">
             <div className="brand-logo">
-              <div className="brand-icon">
-                <Sparkles size={17} />
+              <div className="brand-icon" aria-hidden="true">
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M3.5 6.5L7.8 18L12 9.5L16.2 18L20.5 6.5"
+                    stroke="url(#wednesdaySilver)"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <defs>
+                    <linearGradient id="wednesdaySilver" x1="3.5" y1="6.5" x2="20.5" y2="18" gradientUnits="userSpaceOnUse">
+                      <stop stopColor="#FFFFFF" />
+                      <stop offset="0.55" stopColor="#E9D5FF" />
+                      <stop offset="1" stopColor="#CBD5E1" />
+                    </linearGradient>
+                  </defs>
+                </svg>
               </div>
               <div className="brand-text">
                 <span className="brand-name">WEDNESDAY</span>
@@ -94,7 +135,7 @@ export default function Sidebar({
           </div>
 
           <button type="button" className="new-chat-btn" onClick={onNewChat}>
-            <Plus size={17} />
+            <Plus size={17} strokeWidth={2.4} />
             <span>New Chat</span>
           </button>
 
@@ -121,6 +162,13 @@ export default function Sidebar({
           </div>
         </div>
 
+        <div className="sidebar-section-label">
+          <span>Recent Threads</span>
+          {conversations.length > 0 && (
+            <span className="thread-count-pill">{conversations.length}</span>
+          )}
+        </div>
+
         <div className="sidebar-list">
           {filteredConversations.length === 0 ? (
             <div className="sidebar-empty">
@@ -129,13 +177,14 @@ export default function Sidebar({
                 : 'No saved chats yet. Say hi to Wednesday!'}
             </div>
           ) : (
-            filteredConversations.map((chat) => {
+            filteredConversations.map((chat, index) => {
               const isActive = chat.id === activeChatId;
               const isEditing = editingId === chat.id;
 
               return (
                 <div
                   key={chat.id}
+                  style={{ '--stagger': `${Math.min(index * 28, 220)}ms` }}
                   className={`chat-item ${isActive ? 'active' : ''}`}
                   onClick={() => !isEditing && onSelectChat(chat.id)}
                   role="button"
@@ -254,4 +303,4 @@ export default function Sidebar({
       </aside>
     </>
   );
-}
+                }
