@@ -31,7 +31,13 @@ export default function WelcomeScreen({ onSelectPrompt }) {
   return (
     <div className="welcome-screen">
       <div className="welcome-logo" aria-hidden="true">
-        <span>W</span>
+        <div className="welcome-logo">
+  <img
+    src="/logo.png"
+    alt="Wednesday AI"
+    style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }}
+  />
+</div>
       </div>
       <h1 className="welcome-title">Hey, I&apos;m Wednesday</h1>
       <p className="welcome-subtitle">
