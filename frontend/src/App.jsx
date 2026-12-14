@@ -487,7 +487,13 @@ export default function App() {
         <div className={`wednesday-splash ${splashHiding ? 'hide' : ''}`} aria-hidden="true">
           <div className="splash-ring-wrap">
             <div className="splash-ring" />
-            <div className="splash-emblem">W</div>
+            <div className="splash-emblem"><div className="splash-emblem">
+  <img
+    src="/logo.png"
+    alt="Wednesday"
+    style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }}
+  />
+</div></div>
           </div>
           <div className="splash-wordmark">WEDNESDAY</div>
           <div className="splash-bar">
