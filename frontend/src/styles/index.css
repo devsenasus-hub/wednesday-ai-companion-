@@ -1209,3 +1209,106 @@ button {
     right: 14px;
   }
 }
+/* =========================================================
+   SIDEBAR THREAD HEADER & QUICK-VIBE CHIPS
+   ========================================================= */
+.sidebar-section-label {
+  padding: 12px 14px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.thread-count-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  background: rgba(168, 85, 247, 0.14);
+  color: #c084fc;
+  border: 1px solid rgba(192, 132, 252, 0.25);
+}
+
+.chat-item {
+  animation: cardStagger 0.3s cubic-bezier(0.22, 1, 0.36, 1) var(--stagger, 0ms) both;
+}
+
+/* Horizontal Swipeable Quick-Vibe Bar */
+.quick-vibe-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 9px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.quick-vibe-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.vibe-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--bg-elevated) 78%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-subtle);
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.18s ease,
+    color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.vibe-chip:hover {
+  transform: translateY(-1.5px);
+  color: var(--text-primary);
+  border-color: rgba(192, 132, 252, 0.48);
+  background: rgba(168, 85, 247, 0.12);
+}
+
+.vibe-chip:active {
+  transform: scale(0.95);
+}
+
+.vibe-chip.imagine.active {
+  color: #f0abfc;
+  background: rgba(217, 70, 239, 0.18);
+  border-color: rgba(232, 121, 249, 0.55);
+  box-shadow: 0 0 14px rgba(217, 70, 239, 0.24);
+}
+
+.banner-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 4px;
+  padding: 2px;
+  border-radius: 50%;
+  color: inherit;
+  opacity: 0.75;
+}
+
+.banner-close-btn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.input-box.dragging {
+  border-color: #c084fc;
+  border-style: dashed;
+  background: rgba(168, 85, 247, 0.08);
+  box-shadow: 0 0 28px rgba(168, 85, 247, 0.25);
+}
