@@ -40,26 +40,15 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [backendStatus, setBackendStatus] = useState({ online: false, model: '' });
-  const [isTyping, setIsTyping] = useState(false);
 
   const abortControllerRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const userScrolledUpRef = useRef(false);
-  const typingTimeoutRef = useRef(null);
 
   const activeChat = useMemo(
     () => conversations.find((c) => c.id === activeChatId) || null,
     [conversations, activeChatId]
   );
-
-  // Determine Wednesday's live visual aura state
-  const wednesdayState = useMemo(() => {
-    if (isGenerating && imageMode) return 'state-imagine';
-    if (isGenerating) return 'state-generating';
-    if (imageMode) return 'state-imagine-ready';
-    if (isTyping) return 'state-typing';
-    return 'state-idle';
-  }, [isGenerating, imageMode, isTyping]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -102,15 +91,6 @@ export default function App() {
     const timer = setTimeout(() => setToast(null), 5000);
     return () => clearTimeout(timer);
   }, [toast]);
-
-  const handleInputChange = useCallback((val) => {
-    setInputValue(val);
-    setIsTyping(true);
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    typingTimeoutRef.current = setTimeout(() => {
-      setIsTyping(false);
-    }, 900);
-  }, []);
 
   const scrollToBottom = useCallback((behavior = 'smooth') => {
     const el = scrollContainerRef.current;
@@ -290,7 +270,6 @@ export default function App() {
         return;
       }
 
-      setIsTyping(false);
       if (typeof overrideText !== 'string') {
         setInputValue('');
         setAttachments([]);
@@ -477,14 +456,7 @@ export default function App() {
   const messages = activeChat?.messages || [];
 
   return (
-    <div className={`app-layout ${wednesdayState}`}>
-      {/* Living Ambient Aura Background */}
-      <div className="ambient-backdrop" aria-hidden="true">
-        <div className="ambient-orb orb-primary" />
-        <div className="ambient-orb orb-silver" />
-        <div className="ambient-grid" />
-      </div>
-
+    <div className="app-layout">
       <Toast toast={toast} onClose={() => setToast(null)} />
 
       <Sidebar
@@ -546,7 +518,7 @@ export default function App() {
 
         <ChatInput
           value={inputValue}
-          onChange={handleInputChange}
+          onChange={setInputValue}
           attachments={attachments}
           onAddAttachments={handleAddAttachments}
           onRemoveAttachment={handleRemoveAttachment}
@@ -561,4 +533,4 @@ export default function App() {
       </main>
     </div>
   );
-                 }
+                            }
