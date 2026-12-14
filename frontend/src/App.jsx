@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown } from 'lucide-react';
-import BootSequence from './components/BootSequence';
 import Sidebar from './components/Sidebar';
 import ChatHeader from './components/ChatHeader';
 import WelcomeScreen from './components/WelcomeScreen';
@@ -21,7 +20,6 @@ import {
 } from './utils/storage';
 
 export default function App() {
-  const [bootDone, setBootDone] = useState(false);
   const [conversations, setConversations] = useState(() => loadConversations());
   const [activeChatId, setActiveChatId] = useState(() => {
     const savedId = loadActiveChatId();
@@ -42,27 +40,15 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [backendStatus, setBackendStatus] = useState({ online: false, model: '' });
-  const [isTyping, setIsTyping] = useState(false);
-  const [launchFlare, setLaunchFlare] = useState(false);
-  const [ripples, setRipples] = useState([]);
 
   const abortControllerRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const userScrolledUpRef = useRef(false);
-  const typingTimeoutRef = useRef(null);
 
   const activeChat = useMemo(
     () => conversations.find((c) => c.id === activeChatId) || null,
     [conversations, activeChatId]
   );
-
-  const wednesdayState = useMemo(() => {
-    if (isGenerating && imageMode) return 'state-imagine';
-    if (isGenerating) return 'state-generating';
-    if (imageMode) return 'state-imagine-ready';
-    if (isTyping) return 'state-typing';
-    return 'state-idle';
-  }, [isGenerating, imageMode, isTyping]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -102,30 +88,9 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 5000);
+    const timer = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(timer);
   }, [toast]);
-
-  // Interactive Touch/Click Holographic Ripple
-  const handlePointerRipple = useCallback((e) => {
-    const x = e.clientX;
-    const y = e.clientY;
-    if (typeof x !== 'number' || typeof y !== 'number') return;
-    const id = `${Date.now()}_${Math.random()}`;
-    setRipples((prev) => [...prev.slice(-4), { id, x, y }]);
-    setTimeout(() => {
-      setRipples((prev) => prev.filter((r) => r.id !== id));
-    }, 650);
-  }, []);
-
-  const handleInputChange = useCallback((val) => {
-    setInputValue(val);
-    setIsTyping(true);
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    typingTimeoutRef.current = setTimeout(() => {
-      setIsTyping(false);
-    }, 900);
-  }, []);
 
   const scrollToBottom = useCallback((behavior = 'smooth') => {
     const el = scrollContainerRef.current;
@@ -305,11 +270,6 @@ export default function App() {
         return;
       }
 
-      // Trigger quantum launch flare animation
-      setLaunchFlare(true);
-      setTimeout(() => setLaunchFlare(false), 550);
-
-      setIsTyping(false);
       if (typeof overrideText !== 'string') {
         setInputValue('');
         setAttachments([]);
@@ -496,37 +456,7 @@ export default function App() {
   const messages = activeChat?.messages || [];
 
   return (
-    <div
-      className={`app-layout ${wednesdayState} ${launchFlare ? 'launch-flare' : ''}`}
-      onPointerDown={handlePointerRipple}
-    >
-      {/* Hi-Tech Boot Sequence on Open */}
-      {!bootDone && <BootSequence onComplete={() => setBootDone(true)} />}
-
-      {/* Interactive Pointer Ripples */}
-      <div className="ripple-layer" aria-hidden="true">
-        {ripples.map((r) => (
-          <span
-            key={r.id}
-            className="touch-ripple"
-            style={{ left: r.x, top: r.y }}
-          />
-        ))}
-      </div>
-
-      {/* Living Ambient Aura & Cyber HUD Brackets */}
-      <div className="ambient-backdrop" aria-hidden="true">
-        <div className="ambient-orb orb-primary" />
-        <div className="ambient-orb orb-silver" />
-        <div className="ambient-grid" />
-        <div className="hud-corner-overlay">
-          <span className="hud-corner c-tl" />
-          <span className="hud-corner c-tr" />
-          <span className="hud-corner c-bl" />
-          <span className="hud-corner c-br" />
-        </div>
-      </div>
-
+    <div className="app-layout">
       <Toast toast={toast} onClose={() => setToast(null)} />
 
       <Sidebar
@@ -551,7 +481,6 @@ export default function App() {
           theme={theme}
           onToggleTheme={toggleTheme}
           backendStatus={backendStatus}
-          wednesdayState={wednesdayState}
         />
 
         <div
@@ -589,7 +518,7 @@ export default function App() {
 
         <ChatInput
           value={inputValue}
-          onChange={handleInputChange}
+          onChange={setInputValue}
           attachments={attachments}
           onAddAttachments={handleAddAttachments}
           onRemoveAttachment={handleRemoveAttachment}
@@ -604,4 +533,4 @@ export default function App() {
       </main>
     </div>
   );
-} 
+            }
