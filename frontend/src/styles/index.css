@@ -1134,4 +1134,42 @@ button {
     position: fixed;
     left: 0;
     top: 0;
-    bottom:
+    bottom: 0;
+    transform: translateX(0);
+  }
+
+  .sidebar.collapsed {
+    width: 268px;
+    min-width: 268px;
+    transform: translateX(-100%);
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 25;
+  }
+
+  .prompt-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .message-content-wrap {
+    max-width: 90%;
+  }
+
+  .chat-item-actions {
+    opacity: 1;
+  }
+
+  .input-hint {
+    display: none;
+  }
+
+  .scroll-bottom-btn {
+    bottom: 80px;
+    right: 14px;
+  }
+}
