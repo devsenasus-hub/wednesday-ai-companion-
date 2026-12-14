@@ -1,4 +1,4 @@
-import { Menu, Moon, PanelLeft, Sun } from 'lucide-react';
+import { Moon, PanelLeft, Sun } from 'lucide-react';
 
 export default function ChatHeader({
   title,
@@ -7,19 +7,7 @@ export default function ChatHeader({
   theme,
   onToggleTheme,
   backendStatus,
-  wednesdayState = 'state-idle',
 }) {
-  const stateLabel =
-    wednesdayState === 'state-imagine'
-      ? 'RENDERING ART'
-      : wednesdayState === 'state-generating'
-        ? 'SYNTHESIZING'
-        : wednesdayState === 'state-typing'
-          ? 'LISTENING'
-          : backendStatus.online
-            ? backendStatus.model || 'ONLINE'
-            : 'OFFLINE';
-
   return (
     <header className="chat-header">
       <div className="header-left">
@@ -34,31 +22,12 @@ export default function ChatHeader({
             <PanelLeft size={19} />
           </button>
         )}
-        <button
-          type="button"
-          className="icon-btn mobile-only-btn"
-          onClick={onToggleSidebar}
-          title="Toggle menu"
-          aria-label="Toggle menu"
-          style={{ display: sidebarOpen ? 'none' : undefined }}
-        >
-          <Menu size={19} style={{ display: 'none' }} />
-        </button>
-
-        {/* Live Neural Equalizer */}
-        <div className={`neural-eq ${wednesdayState}`} aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-
         <span className="header-title">{title || 'New Chat'}</span>
       </div>
 
       <div className="header-right">
         <div
-          className={`status-pill ${wednesdayState}`}
+          className="status-pill"
           title={
             backendStatus.online
               ? `Connected (${backendStatus.model || 'Gemini'})`
@@ -66,7 +35,7 @@ export default function ChatHeader({
           }
         >
           <span className={`status-dot ${backendStatus.online ? '' : 'offline'}`} />
-          <span className="status-code-text">{stateLabel}</span>
+          <span>{backendStatus.online ? backendStatus.model || 'Ready' : 'Offline'}</span>
         </div>
 
         <button
