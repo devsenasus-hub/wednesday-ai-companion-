@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUp,
+  AudioLines,
   Code2,
   FileText,
   HeartHandshake,
@@ -65,6 +66,7 @@ export default function ChatInput({
   onToggleImageMode,
   onSend,
   onStop,
+  onOpenVoiceAssistant,
   isGenerating,
   disabled,
   onError,
@@ -84,7 +86,6 @@ export default function ChatInput({
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, [value]);
 
-  // Close + menu when clicking outside
   useEffect(() => {
     if (!menuOpen) return;
     const handleOutsideClick = (e) => {
@@ -166,10 +167,8 @@ export default function ChatInput({
     textareaRef.current?.focus();
   };
 
-  const canSend =
-    (Boolean(value.trim()) || (!imageMode && attachments.length > 0)) &&
-    !isGenerating &&
-    !disabled;
+  const hasTextOrFiles = Boolean(value.trim()) || (!imageMode && attachments.length > 0);
+  const canSend = hasTextOrFiles && !isGenerating && !disabled;
 
   return (
     <section
@@ -182,7 +181,6 @@ export default function ChatInput({
       onDrop={handleDrop}
     >
       <div className="input-container">
-        {/* Quick-Vibe Pills */}
         {!isGenerating && (
           <div className="quick-vibe-bar" role="toolbar" aria-label="Quick styles">
             {QUICK_VIBES.map((vibe) => {
@@ -247,7 +245,6 @@ export default function ChatInput({
         )}
 
         <div className={`input-box ${isDragging ? 'dragging' : ''}`}>
-          {/* Hidden File & Photo Inputs */}
           <input
             ref={imageInputRef}
             type="file"
@@ -265,7 +262,6 @@ export default function ChatInput({
             onChange={handleFileChange}
           />
 
-          {/* Single + Action Button & Pop-up Menu */}
           <div className="plus-menu-wrapper" ref={menuWrapRef}>
             {menuOpen && (
               <div className="plus-popover-menu" role="menu">
@@ -362,6 +358,23 @@ export default function ChatInput({
             disabled={disabled}
           />
 
+          {/* JARVIS Voice Assistant Trigger Button */}
+          {!isGenerating && (
+            <button
+              type="button"
+              className="assistant-trigger-btn"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenVoiceAssistant?.();
+              }}
+              title="Open Wednesday Voice Assistant"
+              aria-label="Open Wednesday Voice Assistant"
+            >
+              <AudioLines size={16} />
+              <span>Assistant</span>
+            </button>
+          )}
+
           {isGenerating ? (
             <button
               type="button"
@@ -395,4 +408,4 @@ export default function ChatInput({
       </div>
     </section>
   );
-                }
+                  }
