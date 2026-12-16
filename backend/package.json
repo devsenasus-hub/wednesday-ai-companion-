@@ -8,12 +8,14 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js"
   },
-  "dependencies": {
-    "@google/genai": "^1.30.0",
+    "dependencies": {
+    "@google/genai": "^2.1.0",
     "@huggingface/inference": "^3.15.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "express-rate-limit": "^7.5.0"
-  }
+    "express-rate-limit": "^7.5.0",
+    "msedge-tts": "^1.0.7"
+    }
+  
 }
