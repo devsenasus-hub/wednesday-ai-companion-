@@ -1543,4 +1543,318 @@ button {
   color: var(--text-muted);
   line-height: 1.25;
 }
+/* =========================================================
+   CHATINPUT "ASSISTANT" BUTTON
+   ========================================================= */
+.assistant-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #f3e8ff;
+  background: linear-gradient(135deg, rgba(126, 34, 206, 0.35), rgba(168, 85, 247, 0.25));
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.assistant-trigger-btn:hover {
+  border-color: #e879f9;
+  background: linear-gradient(135deg, rgba(126, 34, 206, 0.55), rgba(192, 132, 252, 0.35));
+  transform: translateY(-1px);
+}
+
+.assistant-trigger-btn:active {
+  transform: scale(0.95);
+}
+
+/* =========================================================
+   JARVIS QUANTUM RESONANCE VOICE ASSISTANT OVERLAY
+   ========================================================= */
+.jarvis-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  background: radial-gradient(circle at 50% 42%, #190d30 0%, #07050e 68%, #030207 100%);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px 20px 34px;
+  animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.jarvis-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.jarvis-id-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: #d8b4fe;
+}
+
+.jarvis-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #a855f7;
+}
+
+.jarvis-live-dot.listening {
+  background-color: #22c55e;
+  box-shadow: 0 0 10px #22c55e;
+}
+
+.jarvis-live-dot.thinking {
+  background-color: #f59e0b;
+  box-shadow: 0 0 10px #f59e0b;
+}
+
+.jarvis-live-dot.speaking {
+  background-color: #e879f9;
+  box-shadow: 0 0 12px #e879f9;
+}
+
+.jarvis-lang-tag {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.68rem;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(192, 132, 252, 0.25);
+  color: #cbd5e1;
+}
+
+.jarvis-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  text-align: center;
+}
+
+/* Quantum Resonance Core Identity */
+.quantum-core-wrap {
+  width: 210px;
+  height: 210px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease-out;
+}
+
+.q-ring {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.q-ring.ring-1 {
+  inset: 0;
+  border: 1.5px dashed rgba(192, 132, 252, 0.45);
+  animation: spinOrbit 14s linear infinite;
+}
+
+.q-ring.ring-2 {
+  inset: 18px;
+  border: 2px solid transparent;
+  border-top-color: #e2e8f0;
+  border-bottom-color: #a855f7;
+  animation: spinOrbit 5s linear infinite reverse;
+}
+
+.q-ring.ring-3 {
+  inset: 34px;
+  border: 1px solid rgba(232, 121, 249, 0.35);
+}
+
+.quantum-core-wrap.phase-thinking .q-ring.ring-1 {
+  animation-duration: 2.2s;
+  border-color: #f59e0b;
+}
+
+.quantum-core-wrap.phase-thinking .q-ring.ring-2 {
+  animation-duration: 1.1s;
+}
+
+.quantum-core-wrap.phase-speaking .q-ring.ring-1 {
+  border-color: #e879f9;
+  animation-duration: 4s;
+}
+
+.q-plasma-sphere {
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e9d5ff 0%, #9333ea 48%, #3b0764 100%);
+  box-shadow: 0 0 42px rgba(168, 85, 247, 0.65), inset 0 2px 10px rgba(255, 255, 255, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.quantum-core-wrap.phase-listening .q-plasma-sphere {
+  background: radial-gradient(circle at 35% 30%, #dcfce7 0%, #8b5cf6 52%, #2e1065 100%);
+  box-shadow: 0 0 54px rgba(168, 85, 247, 0.85);
+}
+
+.quantum-core-wrap.phase-speaking .q-plasma-sphere {
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #c084fc 45%, #581c87 100%);
+  box-shadow: 0 0 60px rgba(232, 121, 249, 0.85);
+  animation: speakCorePulse 0.85s infinite ease-in-out;
+}
+
+/* Equalizer Bars Inside Core */
+.q-wave-bars {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 64px;
+}
+
+.q-wave-bars span {
+  width: 4px;
+  height: 12px;
+  border-radius: 999px;
+  background-color: #ffffff;
+  transition: height 0.08s ease-out;
+}
+
+.q-wave-bars.phase-listening span {
+  height: var(--h, 24px);
+}
+
+.q-wave-bars.phase-speaking span {
+  animation: voiceWaveSpeak 0.55s infinite ease-in-out;
+}
+
+.q-wave-bars.phase-speaking span:nth-child(2) { animation-delay: 0.1s; }
+.q-wave-bars.phase-speaking span:nth-child(3) { animation-delay: 0.2s; }
+.q-wave-bars.phase-speaking span:nth-child(4) { animation-delay: 0.12s; }
+.q-wave-bars.phase-speaking span:nth-child(5) { animation-delay: 0.25s; }
+
+.q-wave-bars.phase-idle span,
+.q-wave-bars.phase-thinking span {
+  animation: voiceWaveIdle 1.6s infinite ease-in-out;
+}
+
+.q-wave-bars.phase-idle span:nth-child(3) { height: 22px; }
+
+.jarvis-status-label {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+  color: #c084fc;
+}
+
+.jarvis-caption-box {
+  max-width: 460px;
+  min-height: 54px;
+  padding: 0 12px;
+}
+
+.jarvis-user-speech {
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: #f8fafc;
+}
+
+.jarvis-ai-speech {
+  font-size: 0.94rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+/* Bottom Controls */
+.jarvis-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+
+.jarvis-ctrl-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.jarvis-ctrl-btn.muted {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+.jarvis-mic-btn {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7e22ce, #a855f7);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 26px rgba(168, 85, 247, 0.55);
+  transition: transform 0.15s ease;
+}
+
+.jarvis-mic-btn.phase-listening {
+  background: linear-gradient(135deg, #16a34a, #22c55e);
+  box-shadow: 0 8px 28px rgba(34, 197, 94, 0.55);
+}
+
+.jarvis-mic-btn:active {
+  transform: scale(0.93);
+}
+
+.jarvis-end-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #f87171;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes speakCorePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+
+@keyframes voiceWaveSpeak {
+  0%, 100% { height: 12px; }
+  50% { height: 42px; }
+}
+
+@keyframes voiceWaveIdle {
+  0%, 100% { height: 10px; opacity: 0.6; }
+  50% { height: 18px; opacity: 1; }
+} 
 
