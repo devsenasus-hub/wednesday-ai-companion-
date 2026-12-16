@@ -1,0 +1,575 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Mic, MicOff, PhoneOff, Volume2, VolumeX } from 'lucide-react';
+
+const LIVE_VOICES = [
+  { id: 'Aoede', label: 'Aoede (Warm Female)' },
+  { id: 'Kore', label: 'Kore (Expressive Female)' },
+  { id: 'Leda', label: 'Leda (Soft Female)' },
+  { id: 'Puck', label: 'Puck (Energetic)' },
+];
+
+const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+const DEFAULT_LIVE_MODEL = 'gemini-2.5-flash-native-audio-preview-12-2025';
+
+function downsampleTo16k(float32Array, inputSampleRate) {
+  if (inputSampleRate === 16000) {
+    const out = new Int16Array(float32Array.length);
+    for (let i = 0; i < float32Array.length; i++) {
+      const s = Math.max(-1, Math.min(1, float32Array[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out.buffer;
+  }
+  const ratio = inputSampleRate / 16000;
+  const newLength = Math.round(float32Array.length / ratio);
+  const result = new Int16Array(newLength);
+  let offsetResult = 0;
+  let offsetBuffer = 0;
+  while (offsetResult < result.length) {
+    const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
+    let accum = 0;
+    let count = 0;
+    for (let i = offsetBuffer; i < nextOffsetBuffer && i < float32Array.length; i++) {
+      accum += float32Array[i];
+      count++;
+    }
+    const sample = count > 0 ? accum / count : 0;
+    const clamped = Math.max(-1, Math.min(1, sample));
+    result[offsetResult] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+    offsetResult++;
+    offsetBuffer = nextOffsetBuffer;
+  }
+  return result.buffer;
+}
+
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToFloat3224k(base64) {
+  const binary = atob(base64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const int16 = new Int16Array(bytes.buffer);
+  const float32 = new Float32Array(int16.length);
+  for (let i = 0; i < int16.length; i++) {
+    float32[i] = int16[i] / 32768;
+  }
+  return float32;
+}
+
+export default function VoiceAssistantModal({ isOpen, onClose }) {
+  const [phase, setPhase] = useState('idle');
+  const [statusNote, setStatusNote] = useState('Initializing neural link...');
+  const [userCaption, setUserCaption] = useState('');
+  const [aiCaption, setAiCaption] = useState('');
+  const [audioLevel, setAudioLevel] = useState(0);
+  const [micMuted, setMicMuted] = useState(false);
+  const [speakerMuted, setSpeakerMuted] = useState(false);
+  const [selectedVoice, setSelectedVoice] = useState(() => {
+    try {
+      return localStorage.getItem('wednesday_live_voice') || 'Aoede';
+    } catch {
+      return 'Aoede';
+    }
+  });
+
+  const wsRef = useRef(null);
+  const captureCtxRef = useRef(null);
+  const playbackCtxRef = useRef(null);
+  const mediaStreamRef = useRef(null);
+  const processorRef = useRef(null);
+  const nextPlayTimeRef = useRef(0);
+  const activeSourcesRef = useRef([]);
+  const micMutedRef = useRef(false);
+  const speakerMutedRef = useRef(false);
+  const setupReadyRef = useRef(false);
+
+  useEffect(() => {
+    micMutedRef.current = micMuted;
+  }, [micMuted]);
+
+  useEffect(() => {
+    speakerMutedRef.current = speakerMuted;
+    if (speakerMuted) {
+      activeSourcesRef.current.forEach((src) => {
+        try {
+          src.stop();
+        } catch {
+          // ignore
+        }
+      });
+      activeSourcesRef.current = [];
+    }
+  }, [speakerMuted]);
+
+  const unlockPlaybackAudio = useCallback(() => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!playbackCtxRef.current || playbackCtxRef.current.state === 'closed') {
+      playbackCtxRef.current = new AudioCtx({ sampleRate: 24000 });
+      nextPlayTimeRef.current = playbackCtxRef.current.currentTime;
+    }
+    if (playbackCtxRef.current.state === 'suspended') {
+      playbackCtxRef.current.resume().catch(() => {});
+    }
+  }, []);
+
+  const stopPlaybackQueue = useCallback(() => {
+    activeSourcesRef.current.forEach((src) => {
+      try {
+        src.stop();
+      } catch {
+        // ignore
+      }
+    });
+    activeSourcesRef.current = [];
+    if (playbackCtxRef.current) {
+      nextPlayTimeRef.current = playbackCtxRef.current.currentTime;
+    }
+  }, []);
+
+  const cleanupSession = useCallback(() => {
+    setupReadyRef.current = false;
+    stopPlaybackQueue();
+
+    if (processorRef.current) {
+      try {
+        processorRef.current.disconnect();
+      } catch {
+        // ignore
+      }
+      processorRef.current = null;
+    }
+
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+
+    if (captureCtxRef.current && captureCtxRef.current.state !== 'closed') {
+      captureCtxRef.current.close().catch(() => {});
+      captureCtxRef.current = null;
+    }
+
+    if (playbackCtxRef.current && playbackCtxRef.current.state !== 'closed') {
+      playbackCtxRef.current.close().catch(() => {});
+      playbackCtxRef.current = null;
+    }
+
+    if (wsRef.current) {
+      try {
+        wsRef.current.close(1000);
+      } catch {
+        // ignore
+      }
+      wsRef.current = null;
+    }
+
+    setAudioLevel(0);
+  }, [stopPlaybackQueue]);
+
+  const schedulePcmPlayback = useCallback(
+    (base64Pcm) => {
+      if (speakerMutedRef.current) return;
+      unlockPlaybackAudio();
+      const ctx = playbackCtxRef.current;
+      if (!ctx) return;
+
+      const float32 = base64ToFloat3224k(base64Pcm);
+      if (!float32.length) return;
+
+      const buffer = ctx.createBuffer(1, float32.length, 24000);
+      buffer.copyToChannel(float32, 0);
+
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+
+      const startAt = Math.max(ctx.currentTime + 0.02, nextPlayTimeRef.current);
+      source.start(startAt);
+      nextPlayTimeRef.current = startAt + buffer.duration;
+
+      activeSourcesRef.current.push(source);
+      setPhase('speaking');
+      setStatusNote('Wednesday is speaking...');
+
+      source.onended = () => {
+        activeSourcesRef.current = activeSourcesRef.current.filter((s) => s !== source);
+        if (activeSourcesRef.current.length === 0) {
+          setPhase('listening');
+          setStatusNote('Listening... bolo, main sun rahi hoon');
+        }
+      };
+    },
+    [unlockPlaybackAudio]
+  );
+
+  const startLiveSession = useCallback(
+    async (voiceName) => {
+      cleanupSession();
+      unlockPlaybackAudio();
+      setPhase('connecting');
+      setStatusNote('Connecting to Gemini Live...');
+      setUserCaption('');
+      setAiCaption('');
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+        mediaStreamRef.current = stream;
+
+        const tokenRes = await fetch(`${API_BASE}/live-token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+        });
+        const tokenData = await tokenRes.json();
+        if (!tokenRes.ok || !tokenData.token) {
+          throw new Error(tokenData.error || 'Could not get Live API token.');
+        }
+
+        const rawModel = tokenData.model || DEFAULT_LIVE_MODEL;
+        const modelName =
+          rawModel === 'gemini-4-live' ? DEFAULT_LIVE_MODEL : rawModel;
+
+        const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(tokenData.token)}`;
+
+        const ws = new WebSocket(wsUrl);
+        wsRef.current = ws;
+
+        // Start mic capture pipeline
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const captureCtx = new AudioCtx({ sampleRate: 16000 });
+        if (captureCtx.state === 'suspended') {
+          await captureCtx.resume();
+        }
+        captureCtxRef.current = captureCtx;
+
+        const source = captureCtx.createMediaStreamSource(stream);
+        const processor = captureCtx.createScriptProcessor(2048, 1, 1);
+        processorRef.current = processor;
+
+        processor.onaudioprocess = (e) => {
+          if (
+            !wsRef.current ||
+            wsRef.current.readyState !== WebSocket.OPEN ||
+            !setupReadyRef.current
+          ) {
+            return;
+          }
+          if (micMutedRef.current) {
+            setAudioLevel(0);
+            return;
+          }
+
+          const inputData = e.inputBuffer.getChannelData(0);
+          let sum = 0;
+          for (let i = 0; i < inputData.length; i += 8) {
+            sum += Math.abs(inputData[i]);
+          }
+          const avg = sum / (inputData.length / 8);
+          setAudioLevel(Math.min(1, avg * 7));
+
+          const pcm16Buffer = downsampleTo16k(inputData, captureCtx.sampleRate);
+          const base64Audio = arrayBufferToBase64(pcm16Buffer);
+
+          wsRef.current.send(
+            JSON.stringify({
+              realtimeInput: {
+                audio: {
+                  mimeType: 'audio/pcm;rate=16000',
+                  data: base64Audio,
+                },
+              },
+            })
+          );
+        };
+
+        source.connect(processor);
+        processor.connect(captureCtx.destination);
+
+        ws.onopen = () => {
+          setStatusNote('Handshaking with Gemini...');
+          const setupMsg = {
+            setup: {
+              model: `models/${modelName}`,
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: {
+                      voiceName: voiceName || 'Aoede',
+                    },
+                  },
+                },
+              },
+              systemInstruction: {
+                parts: [
+                  {
+                    text: 'You are WEDNESDAY, a witty, warm, emotionally expressive AI companion. Speak naturally in conversational Hinglish, Hindi, or English matching the user. Keep replies crisp, engaging, and human-like without markdown.',
+                  },
+                ],
+              },
+              inputAudioTranscription: {},
+              outputAudioTranscription: {},
+            },
+          };
+          ws.send(JSON.stringify(setupMsg));
+        };
+
+        ws.onmessage = async (event) => {
+          try {
+            const raw =
+              event.data instanceof Blob ? await event.data.text() : event.data;
+            const msg = JSON.parse(raw);
+
+            if (msg.error) {
+              setPhase('error');
+              setStatusNote(msg.error.message || 'Gemini Live API error');
+              return;
+            }
+
+            if (msg.setupComplete) {
+              setupReadyRef.current = true;
+              setPhase('listening');
+              setStatusNote('Live ready — bolo, main sun rahi hoon');
+
+              // Trigger an initial short greeting so user immediately hears audio works
+              ws.send(
+                JSON.stringify({
+                  clientContent: {
+                    turns: [
+                      {
+                        role: 'user',
+                        parts: [
+                          {
+                            text: 'Say a very brief 1-line friendly Hinglish greeting like "Hey! Main Wednesday hoon, batao kya chal raha hai?"',
+                          },
+                        ],
+                      },
+                    ],
+                    turnComplete: true,
+                  },
+                })
+              );
+              return;
+            }
+
+            const serverContent = msg.serverContent;
+            if (!serverContent) return;
+
+            if (serverContent.interrupted) {
+              stopPlaybackQueue();
+              setPhase('listening');
+              setStatusNote('Listening...');
+              return;
+            }
+
+            if (serverContent.inputTranscription?.text) {
+              setUserCaption((prev) =>
+                `${prev} ${serverContent.inputTranscription.text}`.trim().slice(-160)
+              );
+            }
+
+            if (serverContent.outputTranscription?.text) {
+              setAiCaption((prev) =>
+                `${prev} ${serverContent.outputTranscription.text}`.trim().slice(-220)
+              );
+            }
+
+            if (serverContent.turnComplete) {
+              setTimeout(() => {
+                setUserCaption('');
+              }, 1500);
+            }
+
+            const parts = serverContent.modelTurn?.parts || [];
+            for (const part of parts) {
+              if (
+                part.inlineData?.data &&
+                part.inlineData?.mimeType?.startsWith('audio/pcm')
+              ) {
+                schedulePcmPlayback(part.inlineData.data);
+              }
+            }
+          } catch {
+            // Ignore non-JSON keepalive frames
+          }
+        };
+
+        ws.onerror = () => {
+          setPhase('error');
+          setStatusNote('WebSocket error — tap mic to reconnect');
+        };
+
+        ws.onclose = (ev) => {
+          setupReadyRef.current = false;
+          if (ev.code !== 1000) {
+            setPhase('error');
+            setStatusNote(
+              `Disconnected (${ev.code}${ev.reason ? `: ${ev.reason}` : ''}) — tap mic`
+            );
+          }
+        };
+      } catch (err) {
+        setPhase('error');
+        setStatusNote(err?.message || 'Mic or Live API connection failed');
+      }
+    },
+    [cleanupSession, schedulePcmPlayback, stopPlaybackQueue, unlockPlaybackAudio]
+  );
+
+  useEffect(() => {
+    if (!isOpen) {
+      cleanupSession();
+      setPhase('idle');
+      return;
+    }
+    startLiveSession(selectedVoice);
+    return () => {
+      cleanupSession();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  const handleVoiceSwitch = (nextVoice) => {
+    setSelectedVoice(nextVoice);
+    try {
+      localStorage.setItem('wednesday_live_voice', nextVoice);
+    } catch {
+      // ignore
+    }
+    if (isOpen) {
+      startLiveSession(nextVoice);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  const dynamicScale =
+    phase === 'listening' ? 1 + audioLevel * 0.22 : phase === 'speaking' ? 1.07 : 1;
+
+  return (
+    <div className="jarvis-overlay" role="dialog" aria-modal="true" aria-label="Wednesday Live Voice">
+      <div className="jarvis-top-bar">
+        <div className="jarvis-id-badge">
+          <span className={`jarvis-live-dot ${phase}`} />
+          <span>WEDNESDAY // GEMINI LIVE</span>
+        </div>
+
+        <select
+          className="jarvis-voice-select"
+          value={selectedVoice}
+          onChange={(e) => handleVoiceSwitch(e.target.value)}
+          aria-label="Select Gemini Live voice"
+        >
+          {LIVE_VOICES.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="jarvis-stage">
+        <div
+          className={`quantum-core-wrap phase-${phase}`}
+          style={{ transform: `scale(${dynamicScale.toFixed(3)})` }}
+          onClick={() => {
+            unlockPlaybackAudio();
+            if (phase === 'speaking') {
+              stopPlaybackQueue();
+              setPhase('listening');
+              setStatusNote('Listening...');
+            } else if (phase === 'idle' || phase === 'error') {
+              startLiveSession(selectedVoice);
+            }
+          }}
+        >
+          <div className="q-ring ring-1" />
+          <div className="q-ring ring-2" />
+          <div className="q-ring ring-3" />
+
+          <div className="q-plasma-sphere">
+            <div className={`q-wave-bars phase-${phase}`}>
+              <span style={{ '--h': `${20 + audioLevel * 42}px` }} />
+              <span style={{ '--h': `${32 + audioLevel * 56}px` }} />
+              <span style={{ '--h': `${42 + audioLevel * 68}px` }} />
+              <span style={{ '--h': `${28 + audioLevel * 52}px` }} />
+              <span style={{ '--h': `${18 + audioLevel * 38}px` }} />
+            </div>
+          </div>
+        </div>
+
+        <div className="jarvis-status-label">{statusNote}</div>
+
+        <div className="jarvis-caption-box">
+          {userCaption && <p className="jarvis-user-speech">“{userCaption}”</p>}
+          {aiCaption && <p className="jarvis-ai-speech">{aiCaption}</p>}
+          {!userCaption && !aiCaption && phase === 'listening' && (
+            <p className="jarvis-user-speech">Bolo, main live sun rahi hoon...</p>
+          )}
+        </div>
+      </div>
+
+      <div className="jarvis-controls">
+        <button
+          type="button"
+          className={`jarvis-ctrl-btn ${speakerMuted ? 'muted' : ''}`}
+          onClick={() => {
+            unlockPlaybackAudio();
+            setSpeakerMuted((prev) => !prev);
+          }}
+          title={speakerMuted ? 'Unmute speaker' : 'Mute speaker'}
+          aria-label="Toggle speaker"
+        >
+          {speakerMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+        </button>
+
+        <button
+          type="button"
+          className={`jarvis-mic-btn phase-${micMuted ? 'idle' : phase}`}
+          onClick={() => {
+            unlockPlaybackAudio();
+            if (phase === 'idle' || phase === 'error') {
+              startLiveSession(selectedVoice);
+            } else {
+              setMicMuted((prev) => !prev);
+            }
+          }}
+          title={micMuted ? 'Unmute mic' : 'Mute mic'}
+          aria-label="Toggle microphone"
+        >
+          {micMuted ? <MicOff size={24} /> : <Mic size={24} />}
+        </button>
+
+        <button
+          type="button"
+          className="jarvis-end-btn"
+          onClick={() => {
+            cleanupSession();
+            onClose();
+          }}
+          title="End Live Call"
+          aria-label="End Live Call"
+        >
+          <PhoneOff size={20} />
+        </button>
+      </div>
+    </div>
+  );
+}
