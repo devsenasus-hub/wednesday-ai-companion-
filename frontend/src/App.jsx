@@ -5,6 +5,7 @@ import ChatHeader from './components/ChatHeader';
 import WelcomeScreen from './components/WelcomeScreen';
 import MessageList from './components/MessageList';
 import ChatInput from './components/ChatInput';
+import VoiceAssistantModal from './components/VoiceAssistantModal';
 import Toast from './components/Toast';
 import { checkBackendHealth, generateImage, streamChat } from './services/api';
 import { stopSpeech } from './utils/speech';
@@ -28,6 +29,7 @@ export default function App() {
     }
   });
   const [splashHiding, setSplashHiding] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
 
   const [conversations, setConversations] = useState(() => loadConversations());
   const [activeChatId, setActiveChatId] = useState(() => {
@@ -480,6 +482,12 @@ export default function App() {
   };
 
   const messages = activeChat?.messages || [];
+  const latestAssistantMessage = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'assistant') return messages[i];
+    }
+    return null;
+  }, [messages]);
 
   return (
     <div className={`app-layout ${isGenerating ? 'is-busy' : ''} ${imageMode ? 'is-imagine' : ''}`}>
@@ -487,13 +495,13 @@ export default function App() {
         <div className={`wednesday-splash ${splashHiding ? 'hide' : ''}`} aria-hidden="true">
           <div className="splash-ring-wrap">
             <div className="splash-ring" />
-            <div className="splash-emblem"><div className="splash-emblem">
-  <img
-    src="/logo.png"
-    alt="Wednesday"
-    style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }}
-  />
-</div></div>
+            <div className="splash-emblem">
+              <img
+                src="/logo.png"
+                alt="Wednesday"
+                style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }}
+              />
+            </div>
           </div>
           <div className="splash-wordmark">WEDNESDAY</div>
           <div className="splash-bar">
@@ -501,6 +509,15 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* JARVIS Voice Assistant HUD Overlay */}
+      <VoiceAssistantModal
+        isOpen={voiceOpen}
+        onClose={() => setVoiceOpen(false)}
+        onSendVoiceMessage={(spokenText) => handleSendMessage(spokenText)}
+        isGenerating={isGenerating}
+        latestAssistantMessage={latestAssistantMessage}
+      />
 
       <Toast toast={toast} onClose={() => setToast(null)} />
 
@@ -571,6 +588,10 @@ export default function App() {
           onToggleImageMode={() => setImageMode((prev) => !prev)}
           onSend={() => handleSendMessage()}
           onStop={handleStop}
+          onOpenVoiceAssistant={() => {
+            stopSpeech();
+            setVoiceOpen(true);
+          }}
           isGenerating={isGenerating}
           disabled={false}
           onError={(msg) => showToast(msg, 'error')}
@@ -578,4 +599,4 @@ export default function App() {
       </main>
     </div>
   );
-          }
+                       }
