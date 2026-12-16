@@ -3,6 +3,7 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { config, validateEnv } from './config/env.js';
 import chatRoutes from './routes/chatRoutes.js';
+import ttsRoutes from './routes/ttsRoutes.js';
 
 validateEnv();
 
@@ -32,6 +33,7 @@ const apiLimiter = rateLimit({
 
 app.use('/api', apiLimiter);
 app.use('/api', chatRoutes);
+app.use('/api', ttsRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Endpoint not found.' });
@@ -43,7 +45,6 @@ app.use((err, _req, res, _next) => {
     error: 'An unexpected server error occurred.',
   });
 });
-
 
 if (!process.env.VERCEL) {
   app.listen(config.port, () => {
