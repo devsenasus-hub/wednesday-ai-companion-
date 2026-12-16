@@ -18,7 +18,6 @@ export default function VoiceAssistantModal({
   isGenerating,
   latestAssistantMessage,
 }) {
-  // states: 'idle' | 'listening' | 'thinking' | 'speaking'
   const [phase, setPhase] = useState('idle');
   const [transcript, setTranscript] = useState('');
   const [audioLevel, setAudioLevel] = useState(0);
@@ -67,7 +66,6 @@ export default function VoiceAssistantModal({
     }
   }, []);
 
-  // Real-time microphone volume visualizer
   const startAudioMeter = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -112,7 +110,7 @@ export default function VoiceAssistantModal({
 
     const recognition = new SpeechRecognition();
     recognitionRef.current = recognition;
-    recognition.lang = 'en-IN'; // Understands Hindi, English & Hinglish naturally on Android
+    recognition.lang = 'en-IN';
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;
@@ -182,7 +180,6 @@ export default function VoiceAssistantModal({
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
 
-      // Pick best Indian English / Hindi female voice available on device
       const voices = window.speechSynthesis.getVoices();
       const hasDevanagari = /[\u0900-\u097F]/.test(text);
       const preferred =
@@ -218,7 +215,6 @@ export default function VoiceAssistantModal({
     [muted]
   );
 
-  // Auto-start listening when modal opens
   useEffect(() => {
     if (!isOpen) {
       stopRecognition();
@@ -241,7 +237,6 @@ export default function VoiceAssistantModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  // Track AI generation completion to auto-speak reply
   useEffect(() => {
     if (!isOpen) return;
     if (isGenerating) {
@@ -271,7 +266,6 @@ export default function VoiceAssistantModal({
 
   return (
     <div className="jarvis-overlay" role="dialog" aria-modal="true" aria-label="Wednesday Voice Assistant">
-      {/* Top HUD Header */}
       <div className="jarvis-top-bar">
         <div className="jarvis-id-badge">
           <span className={`jarvis-live-dot ${phase}`} />
@@ -280,7 +274,6 @@ export default function VoiceAssistantModal({
         <span className="jarvis-lang-tag">HI • EN • HINGLISH</span>
       </div>
 
-      {/* Center Quantum Resonance Core */}
       <div className="jarvis-stage">
         <div
           className={`quantum-core-wrap phase-${phase}`}
@@ -303,7 +296,6 @@ export default function VoiceAssistantModal({
           <div className="q-ring ring-3" />
 
           <div className="q-plasma-sphere">
-            {/* Voice Waveform Bars Inside Core */}
             <div className={`q-wave-bars phase-${phase}`}>
               <span style={{ '--h': `${22 + audioLevel * 45}px` }} />
               <span style={{ '--h': `${34 + audioLevel * 60}px` }} />
@@ -316,7 +308,6 @@ export default function VoiceAssistantModal({
 
         <div className="jarvis-status-label">{statusNote}</div>
 
-        {/* Live Subtitle / Transcript Box */}
         <div className="jarvis-caption-box">
           {phase === 'listening' && (
             <p className="jarvis-user-speech">
@@ -335,7 +326,6 @@ export default function VoiceAssistantModal({
         </div>
       </div>
 
-      {/* Bottom Cybernetic Controls */}
       <div className="jarvis-controls">
         <button
           type="button"
@@ -383,4 +373,4 @@ export default function VoiceAssistantModal({
       </div>
     </div>
   );
-} 
+        }
