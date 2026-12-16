@@ -7,6 +7,7 @@ import {
   ImageIcon,
   Languages,
   Paperclip,
+  Plus,
   Sparkles,
   Square,
   X,
@@ -70,7 +71,11 @@ export default function ChatInput({
 }) {
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
+  const imageInputRef = useRef(null);
+  const menuWrapRef = useRef(null);
+
   const [isDragging, setIsDragging] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -78,6 +83,18 @@ export default function ChatInput({
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, [value]);
+
+  // Close + menu when clicking outside
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutsideClick = (e) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutsideClick);
+    return () => document.removeEventListener('pointerdown', handleOutsideClick);
+  }, [menuOpen]);
 
   const processFiles = async (fileList) => {
     const files = Array.from(fileList || []);
@@ -106,6 +123,7 @@ export default function ChatInput({
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       if (!isGenerating && (value.trim() || attachments.length > 0)) {
+        setMenuOpen(false);
         onSend();
       }
     }
@@ -164,7 +182,7 @@ export default function ChatInput({
       onDrop={handleDrop}
     >
       <div className="input-container">
-        {/* Interactive Quick-Vibe Pills */}
+        {/* Quick-Vibe Pills */}
         {!isGenerating && (
           <div className="quick-vibe-bar" role="toolbar" aria-label="Quick styles">
             {QUICK_VIBES.map((vibe) => {
@@ -181,21 +199,13 @@ export default function ChatInput({
                 </button>
               );
             })}
-            <button
-              type="button"
-              className={`vibe-chip imagine ${imageMode ? 'active' : ''}`}
-              onClick={onToggleImageMode}
-            >
-              <Sparkles size={13} />
-              <span>{imageMode ? 'Image Studio: ON' : 'Imagine Art'}</span>
-            </button>
           </div>
         )}
 
         {imageMode && (
           <div className="image-mode-banner">
-            <ImageIcon size={14} />
-            <span>Image Generation Mode — describe what you want Wednesday to create</span>
+            <Sparkles size={14} />
+            <span>Create Image Mode — describe what you want Wednesday to generate</span>
             <button
               type="button"
               className="banner-close-btn"
@@ -237,6 +247,15 @@ export default function ChatInput({
         )}
 
         <div className={`input-box ${isDragging ? 'dragging' : ''}`}>
+          {/* Hidden File & Photo Inputs */}
+          <input
+            ref={imageInputRef}
+            type="file"
+            multiple
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={handleFileChange}
+          />
           <input
             ref={fileInputRef}
             type="file"
@@ -246,27 +265,83 @@ export default function ChatInput({
             onChange={handleFileChange}
           />
 
-          <button
-            type="button"
-            className="input-tool-btn"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isGenerating || imageMode}
-            title={imageMode ? 'Disabled in Image Mode' : 'Attach image, PDF, or text file'}
-            aria-label="Attach file"
-          >
-            <Paperclip size={18} />
-          </button>
+          {/* Single + Action Button & Pop-up Menu */}
+          <div className="plus-menu-wrapper" ref={menuWrapRef}>
+            {menuOpen && (
+              <div className="plus-popover-menu" role="menu">
+                <button
+                  type="button"
+                  className="plus-menu-item"
+                  role="menuitem"
+                  disabled={imageMode}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    imageInputRef.current?.click();
+                  }}
+                >
+                  <span className="plus-menu-icon">
+                    <ImageIcon size={16} />
+                  </span>
+                  <div className="plus-menu-text">
+                    <span className="plus-menu-title">Photos</span>
+                    <span className="plus-menu-sub">Upload from gallery</span>
+                  </div>
+                </button>
 
-          <button
-            type="button"
-            className={`input-tool-btn ${imageMode ? 'active' : ''}`}
-            onClick={onToggleImageMode}
-            disabled={isGenerating}
-            title={imageMode ? 'Switch back to chat mode' : 'Generate an image from text'}
-            aria-label="Toggle image generation mode"
-          >
-            <ImageIcon size={18} />
-          </button>
+                <button
+                  type="button"
+                  className="plus-menu-item"
+                  role="menuitem"
+                  disabled={imageMode}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    fileInputRef.current?.click();
+                  }}
+                >
+                  <span className="plus-menu-icon">
+                    <Paperclip size={16} />
+                  </span>
+                  <div className="plus-menu-text">
+                    <span className="plus-menu-title">Files</span>
+                    <span className="plus-menu-sub">PDF, code, or docs</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className={`plus-menu-item ${imageMode ? 'active' : ''}`}
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onToggleImageMode();
+                    textareaRef.current?.focus();
+                  }}
+                >
+                  <span className="plus-menu-icon accent">
+                    <Sparkles size={16} />
+                  </span>
+                  <div className="plus-menu-text">
+                    <span className="plus-menu-title">
+                      {imageMode ? 'Exit Image Mode' : 'Create Image'}
+                    </span>
+                    <span className="plus-menu-sub">Generate AI artwork</span>
+                  </div>
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className={`plus-trigger-btn ${menuOpen ? 'open' : ''} ${imageMode ? 'image-active' : ''}`}
+              onClick={() => setMenuOpen((prev) => !prev)}
+              disabled={isGenerating}
+              title="Add attachments or tools"
+              aria-label="Add attachments or tools"
+              aria-expanded={menuOpen}
+            >
+              <Plus size={20} strokeWidth={2.2} />
+            </button>
+          </div>
 
           <textarea
             ref={textareaRef}
@@ -280,10 +355,10 @@ export default function ChatInput({
               isDragging
                 ? 'Drop files here to attach...'
                 : imageMode
-                  ? 'Describe an image to generate...'
-                  : 'Message Wednesday (or type /imagine ...)'
+                  ? 'Describe the image to create...'
+                  : 'Ask Wednesday'
             }
-            aria-label="Message Wednesday"
+            aria-label="Ask Wednesday"
             disabled={disabled}
           />
 
@@ -301,7 +376,10 @@ export default function ChatInput({
             <button
               type="button"
               className="send-btn"
-              onClick={onSend}
+              onClick={() => {
+                setMenuOpen(false);
+                onSend();
+              }}
               disabled={!canSend}
               title={imageMode ? 'Generate image' : 'Send message'}
               aria-label="Send message"
@@ -317,4 +395,4 @@ export default function ChatInput({
       </div>
     </section>
   );
-}
+                }
