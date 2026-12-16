@@ -3,7 +3,7 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { config, validateEnv } from './config/env.js';
 import chatRoutes from './routes/chatRoutes.js';
-import ttsRoutes from './routes/ttsRoutes.js';
+import liveRoutes from './routes/liveRoutes.js';
 
 validateEnv();
 
@@ -18,7 +18,6 @@ app.use(
   })
 );
 
-// 20mb limit to support base64 image & PDF attachments
 app.use(express.json({ limit: '20mb' }));
 
 const apiLimiter = rateLimit({
@@ -33,7 +32,7 @@ const apiLimiter = rateLimit({
 
 app.use('/api', apiLimiter);
 app.use('/api', chatRoutes);
-app.use('/api', ttsRoutes);
+app.use('/api', liveRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Endpoint not found.' });
@@ -49,7 +48,6 @@ app.use((err, _req, res, _next) => {
 if (!process.env.VERCEL) {
   app.listen(config.port, () => {
     console.log(`WEDNESDAY backend running on http://localhost:${config.port}`);
-    console.log(`Chat model: ${config.geminiModel} | Image model: ${config.geminiImageModel}`);
   });
 }
 
