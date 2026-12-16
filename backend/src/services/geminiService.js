@@ -110,9 +110,10 @@ export async function streamChatResponse(messages, abortSignal) {
     if (
       err?.name !== 'AbortError' &&
       !msg.includes('api key') &&
-      !msg.includes('quota') &&
-      !msg.includes('429')
+      !msg.includes('401') &&
+      !msg.includes('403')
     ) {
+      console.warn('[WEDNESDAY] Retrying without Google Search grounding:', err?.message);
       return ai.models.generateContentStream({
         model: config.geminiModel,
         contents,
@@ -125,6 +126,7 @@ export async function streamChatResponse(messages, abortSignal) {
     throw err;
   }
 }
+
 
 async function generateFallbackImage(prompt) {
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=768&height=768&nologo=true`;
