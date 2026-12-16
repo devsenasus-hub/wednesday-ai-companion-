@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, PhoneOff, Volume2, VolumeX } from 'lucide-react';
 
+const VOICE_MODELS = [
+  { id: 'en-IN-NeerjaNeural', label: 'Neerja (Hinglish)' },
+  { id: 'hi-IN-SwaraNeural', label: 'Swara (Hindi)' },
+  { id: 'en-US-JennyNeural', label: 'Jenny (US English)' },
+  { id: 'en-GB-SoniaNeural', label: 'Sonia (British)' },
+];
+
+const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+
 function cleanTextForSpeech(text) {
   return String(text || '')
     .replace(/```[\s\S]*?```/g, ' Code snippet screen par hai. ')
@@ -23,6 +32,13 @@ export default function VoiceAssistantModal({
   const [audioLevel, setAudioLevel] = useState(0);
   const [muted, setMuted] = useState(false);
   const [statusNote, setStatusNote] = useState('Tap mic or start speaking');
+  const [selectedVoice, setSelectedVoice] = useState(() => {
+    try {
+      return localStorage.getItem('wednesday_voice_model') || 'en-IN-NeerjaNeural';
+    } catch {
+      return 'en-IN-NeerjaNeural';
+    }
+  });
 
   const recognitionRef = useRef(null);
   const audioCtxRef = useRef(null);
@@ -31,6 +47,18 @@ export default function VoiceAssistantModal({
   const rafRef = useRef(null);
   const lastSpokenIdRef = useRef(null);
   const wasGeneratingRef = useRef(false);
+  const audioPlayerRef = useRef(null);
+  const audioUrlRef = useRef(null);
+  const ttsAbortRef = useRef(null);
+
+  const handleVoiceChange = (nextVoice) => {
+    setSelectedVoice(nextVoice);
+    try {
+      localStorage.setItem('wednesday_voice_model', nextVoice);
+    } catch {
+      // ignore
+    }
+  };
 
   const stopAudioMeter = useCallback(() => {
     if (rafRef.current) {
@@ -61,6 +89,23 @@ export default function VoiceAssistantModal({
   }, [stopAudioMeter]);
 
   const stopSpeaking = useCallback(() => {
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
+    if (audioPlayerRef.current) {
+      try {
+        audioPlayerRef.current.pause();
+        audioPlayerRef.current.src = '';
+      } catch {
+        // ignore
+      }
+      audioPlayerRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
@@ -110,7 +155,7 @@ export default function VoiceAssistantModal({
 
     const recognition = new SpeechRecognition();
     recognitionRef.current = recognition;
-    recognition.lang = 'en-IN';
+    recognition.lang = selectedVoice === 'hi-IN-SwaraNeural' ? 'hi-IN' : 'en-IN';
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;
@@ -166,53 +211,100 @@ export default function VoiceAssistantModal({
     } catch {
       setPhase('idle');
     }
-  }, [onSendVoiceMessage, startAudioMeter, stopRecognition, stopSpeaking]);
+  }, [onSendVoiceMessage, selectedVoice, startAudioMeter, stopRecognition, stopSpeaking]);
+
+  const speakWithBrowserFallback = useCallback((text) => {
+    if (!('speechSynthesis' in window)) {
+      setPhase('idle');
+      setStatusNote('Tap mic to reply');
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices();
+    const preferred =
+      voices.find((v) => v.lang.includes('en-IN') || v.lang.includes('hi-IN')) ||
+      voices[0];
+
+    if (preferred) utterance.voice = preferred;
+    utterance.rate = 1.03;
+    utterance.pitch = 1.06;
+
+    utterance.onstart = () => {
+      setPhase('speaking');
+      setStatusNote('Wednesday is speaking...');
+    };
+    utterance.onend = () => {
+      setPhase('idle');
+      setStatusNote('Tap mic to continue');
+    };
+    utterance.onerror = () => {
+      setPhase('idle');
+      setStatusNote('Tap mic to continue');
+    };
+
+    window.speechSynthesis.speak(utterance);
+  }, []);
 
   const speakResponse = useCallback(
-    (rawText) => {
+    async (rawText) => {
       const text = cleanTextForSpeech(rawText);
-      if (!text || muted || !('speechSynthesis' in window)) {
+      if (!text || muted) {
         setPhase('idle');
         setStatusNote('Tap mic to reply');
         return;
       }
 
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
+      stopSpeaking();
+      setPhase('thinking');
+      setStatusNote('Generating neural voice...');
 
-      const voices = window.speechSynthesis.getVoices();
-      const hasDevanagari = /[\u0900-\u097F]/.test(text);
-      const preferred =
-        voices.find(
-          (v) =>
-            (hasDevanagari ? v.lang.includes('hi-IN') : v.lang.includes('en-IN')) &&
-            /female|neerja|swara|heera|google|natural/i.test(v.name)
-        ) ||
-        voices.find((v) => v.lang.includes('en-IN') || v.lang.includes('hi-IN')) ||
-        voices[0];
+      const controller = new AbortController();
+      ttsAbortRef.current = controller;
 
-      if (preferred) utterance.voice = preferred;
-      utterance.rate = 1.03;
-      utterance.pitch = 1.08;
+      try {
+        const res = await fetch(`${API_BASE}/tts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, voice: selectedVoice }),
+          signal: controller.signal,
+        });
 
-      utterance.onstart = () => {
-        setPhase('speaking');
-        setStatusNote('Wednesday is speaking...');
-      };
+        if (!res.ok) throw new Error('Neural TTS unavailable');
 
-      utterance.onend = () => {
-        setPhase('idle');
-        setStatusNote('Tap mic to continue');
-      };
+        const blob = await res.blob();
+        if (!blob || blob.size === 0) throw new Error('Empty audio stream');
 
-      utterance.onerror = () => {
-        setPhase('idle');
-        setStatusNote('Tap mic to continue');
-      };
+        const url = URL.createObjectURL(blob);
+        audioUrlRef.current = url;
 
-      window.speechSynthesis.speak(utterance);
+        const audio = new Audio(url);
+        audioPlayerRef.current = audio;
+
+        audio.onplay = () => {
+          setPhase('speaking');
+          setStatusNote('Wednesday is speaking...');
+        };
+
+        audio.onended = () => {
+          stopSpeaking();
+          setPhase('idle');
+          setStatusNote('Tap mic to continue');
+        };
+
+        audio.onerror = () => {
+          stopSpeaking();
+          speakWithBrowserFallback(text);
+        };
+
+        await audio.play();
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        speakWithBrowserFallback(text);
+      }
     },
-    [muted]
+    [muted, selectedVoice, speakWithBrowserFallback, stopSpeaking]
   );
 
   useEffect(() => {
@@ -269,9 +361,21 @@ export default function VoiceAssistantModal({
       <div className="jarvis-top-bar">
         <div className="jarvis-id-badge">
           <span className={`jarvis-live-dot ${phase}`} />
-          <span>WEDNESDAY // NEURAL VOICE</span>
+          <span>WEDNESDAY // NEURAL</span>
         </div>
-        <span className="jarvis-lang-tag">HI • EN • HINGLISH</span>
+
+        <select
+          className="jarvis-voice-select"
+          value={selectedVoice}
+          onChange={(e) => handleVoiceChange(e.target.value)}
+          aria-label="Select voice model"
+        >
+          {VOICE_MODELS.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="jarvis-stage">
