@@ -25,9 +25,6 @@ function isAllowedMime(mimeType) {
   return ALLOWED_EXACT_MIMES.includes(mimeType);
 }
 
-/**
- * GET /api/health
- */
 router.get('/health', (_req, res) => {
   res.json({
     status: 'ok',
@@ -40,12 +37,8 @@ router.get('/health', (_req, res) => {
   });
 });
 
-/**
- * POST /api/chat/stream
- * Streams multimodal AI responses using Server-Sent Events (SSE).
- */
 router.post('/chat/stream', async (req, res) => {
-  const { messages } = req.body || {};
+  const { messages, personalization } = req.body || {};
 
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({
@@ -123,7 +116,14 @@ router.post('/chat/stream', async (req, res) => {
   };
 
   try {
-    const stream = await streamChatResponse(messages, abortController.signal);
+    const cleanPersonalization =
+      typeof personalization === 'string' ? personalization.slice(0, 4000).trim() : '';
+
+    const stream = await streamChatResponse(
+      messages,
+      abortController.signal,
+      cleanPersonalization
+    );
 
     for await (const chunk of stream) {
       if (clientClosed) break;
@@ -152,10 +152,6 @@ router.post('/chat/stream', async (req, res) => {
   }
 });
 
-/**
- * POST /api/image/generate
- * Generates an image from a text prompt.
- */
 router.post('/image/generate', async (req, res) => {
   const { prompt } = req.body || {};
 
