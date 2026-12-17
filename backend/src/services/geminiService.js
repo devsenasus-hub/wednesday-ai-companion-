@@ -91,42 +91,54 @@ export function mapGeminiError(error) {
   };
 }
 
-export async function streamChatResponse(messages, abortSignal) {
+ function buildSystemInstruction(personalization) {
+  if (!personalization) return SYSTEM_INSTRUCTION;
+  return `${SYSTEM_INSTRUCTION}
+
+Permanent User Personalisation & Saved Memory (Strictly follow this tone, personality, and rules across every conversation):
+${personalization}`;
+}
+
+function needsWebSearch(messages) {
+  const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
+  const text = (lastUserMsg?.content || '').toLowerCase();
+  return /\b(latest|news|today|current|price|weather|score|yojana|yojna|scheme|update|2026|2025|who is|kya hai|kab|live|result)\b/.test(
+    text
+  );
+}
+
+export async function streamChatResponse(messages, abortSignal, personalization = '') {
   const ai = getClient();
   const contents = formatContents(messages);
+  const instruction = buildSystemInstruction(personalization);
+  const useSearch = needsWebSearch(messages);
 
-  try {
-    return await ai.models.generateContentStream({
-      model: config.geminiModel,
+  const runStream = (modelName, enableSearch) =>
+    ai.models.generateContentStream({
+      model: modelName,
       contents,
       config: {
-        systemInstruction: SYSTEM_INSTRUCTION,
-        tools: [{ googleSearch: {} }],
+        systemInstruction: instruction,
+        ...(enableSearch ? { tools: [{ googleSearch: {} }] } : {}),
         abortSignal,
       },
     });
+
+  try {
+    return await runStream(config.geminiModel, useSearch);
   } catch (err) {
     const msg = (err?.message || '').toLowerCase();
     if (
-      err?.name !== 'AbortError' &&
-      !msg.includes('api key') &&
-      !msg.includes('401') &&
-      !msg.includes('403')
+      err?.name === 'AbortError' ||
+      msg.includes('api key') ||
+      msg.includes('401') ||
+      msg.includes('403')
     ) {
-      console.warn('[WEDNESDAY] Retrying without Google Search grounding:', err?.message);
-      return ai.models.generateContentStream({
-        model: config.geminiModel,
-        contents,
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
-          abortSignal,
-        },
-      });
+      throw err;
     }
-    throw err;
+    return runStream('gemini-2.5-flash', false);
   }
 }
-
 
 async function generateFallbackImage(prompt) {
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=768&height=768&nologo=true`;
