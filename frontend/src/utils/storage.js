@@ -1,6 +1,7 @@
 const CONVERSATIONS_KEY = 'nova_ai_conversations_v1';
 const ACTIVE_CHAT_KEY = 'nova_ai_active_chat_v1';
 const THEME_KEY = 'nova_ai_theme_v1';
+const PERSONALIZATION_KEY = 'wednesday_personalization_v1';
 
 export function loadConversations() {
   try {
@@ -54,6 +55,27 @@ export function loadTheme() {
 export function saveTheme(theme) {
   try {
     localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadPersonalization() {
+  try {
+    return localStorage.getItem(PERSONALIZATION_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function savePersonalization(text) {
+  try {
+    const trimmed = (text || '').trim();
+    if (trimmed) {
+      localStorage.setItem(PERSONALIZATION_KEY, trimmed);
+    } else {
+      localStorage.removeItem(PERSONALIZATION_KEY);
+    }
   } catch {
     // Ignore storage errors
   }
