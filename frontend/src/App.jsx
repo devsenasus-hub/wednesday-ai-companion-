@@ -32,14 +32,8 @@ export default function App() {
   const [voiceOpen, setVoiceOpen] = useState(false);
 
   const [conversations, setConversations] = useState(() => loadConversations());
-  const [activeChatId, setActiveChatId] = useState(() => {
-    const savedId = loadActiveChatId();
-    const savedChats = loadConversations();
-    if (savedId && savedChats.some((c) => c.id === savedId)) {
-      return savedId;
-    }
-    return savedChats.length > 0 ? savedChats[0].id : null;
-  });
+    const [activeChatId, setActiveChatId] = useState(null);
+  
 
   const [theme, setTheme] = useState(() => loadTheme());
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 768);
