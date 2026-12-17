@@ -14,9 +14,11 @@ import {
   generateTitleFromPrompt,
   loadActiveChatId,
   loadConversations,
+  loadPersonalization,
   loadTheme,
   saveActiveChatId,
   saveConversations,
+  savePersonalization,
   saveTheme,
 } from './utils/storage';
 
@@ -32,8 +34,10 @@ export default function App() {
   const [voiceOpen, setVoiceOpen] = useState(false);
 
   const [conversations, setConversations] = useState(() => loadConversations());
-    const [activeChatId, setActiveChatId] = useState(null);
-  
+  const [activeChatId, setActiveChatId] = useState(null);
+
+  const [personalization, setPersonalization] = useState(() => loadPersonalization());
+  const [personalizeOpen, setPersonalizeOpen] = useState(false);
 
   const [theme, setTheme] = useState(() => loadTheme());
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 768);
@@ -84,6 +88,10 @@ export default function App() {
   useEffect(() => {
     saveActiveChatId(activeChatId);
   }, [activeChatId]);
+
+  useEffect(() => {
+    savePersonalization(personalization);
+  }, [personalization]);
 
   const showToast = useCallback((message, type = 'error') => {
     setToast({ message, type });
@@ -222,7 +230,7 @@ export default function App() {
   );
 
   const runStreamForChat = useCallback(
-    async (chatId, historyForApi, assistantMsgId) => {
+    async (chatId, historyForApi, assistantMsgId, activePersonalization = personalization) => {
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
@@ -235,6 +243,7 @@ export default function App() {
 
       await streamChat({
         messages: historyForApi,
+        personalization: activePersonalization,
         signal: controller.signal,
         onChunk: (textChunk) => {
           setConversations((prev) =>
@@ -275,7 +284,7 @@ export default function App() {
         },
       });
     },
-    [showToast]
+    [personalization, showToast]
   );
 
   const handleSendMessage = useCallback(
@@ -297,6 +306,25 @@ export default function App() {
         setAttachments([]);
       }
       if (imageMode) setImageMode(false);
+
+      // Auto-detect permanent personality / memory instructions in chat
+      let nextPersonalization = personalization;
+      const lowerText = cleanPrompt.toLowerCase();
+      const isMemoryRule =
+        !wantsImage &&
+        /\b(hamesha|always|yaad rakh|remember|behave|personality|is way mein|mere saath|talk to me like|act like)\b/.test(
+          lowerText
+        );
+
+      if (isMemoryRule && cleanPrompt.length >= 12) {
+        const lines = personalization ? personalization.split('\n').filter(Boolean) : [];
+        if (!lines.includes(cleanPrompt)) {
+          lines.push(cleanPrompt);
+        }
+        nextPersonalization = lines.slice(-15).join('\n');
+        setPersonalization(nextPersonalization);
+        showToast('Personalisation saved permanently ✨', 'success');
+      }
 
       const userMsg = {
         id: generateId(),
@@ -357,7 +385,7 @@ export default function App() {
       if (wantsImage) {
         await runImageGeneration(targetChatId, cleanPrompt, assistantMsgId);
       } else {
-        await runStreamForChat(targetChatId, historyForApi, assistantMsgId);
+        await runStreamForChat(targetChatId, historyForApi, assistantMsgId, nextPersonalization);
       }
     },
     [
@@ -367,6 +395,7 @@ export default function App() {
       imageMode,
       inputValue,
       isGenerating,
+      personalization,
       runImageGeneration,
       runStreamForChat,
       showToast,
@@ -415,10 +444,10 @@ export default function App() {
         const prompt = lastUserMsg.content.replace(/^🎨\s*/, '').trim();
         await runImageGeneration(activeChat.id, prompt, freshAssistantId);
       } else {
-        await runStreamForChat(activeChat.id, historyBeforeAssistant, freshAssistantId);
+        await runStreamForChat(activeChat.id, historyBeforeAssistant, freshAssistantId, personalization);
       }
     },
-    [activeChat, isGenerating, runImageGeneration, runStreamForChat, showToast]
+    [activeChat, isGenerating, personalization, runImageGeneration, runStreamForChat, showToast]
   );
 
   const handleNewChat = () => {
@@ -515,82 +544,66 @@ export default function App() {
 
       <Toast toast={toast} onClose={() => setToast(null)} />
 
-      <Sidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        conversations={conversations}
-        activeChatId={activeChatId}
-        onSelectChat={handleSelectChat}
-        onNewChat={handleNewChat}
-        onRenameChat={handleRenameChat}
-        onDeleteChat={handleDeleteChat}
-        onClearAll={handleClearAll}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-      />
-
-      <main className="main-area">
-        <ChatHeader
-          title={activeChat?.title || 'New Chat'}
-          sidebarOpen={sidebarOpen}
-          onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          backendStatus={backendStatus}
-        />
-
+      {/* Personalisation Modal */}
+      {personalizeOpen && (
         <div
-          className="chat-scroll"
-          ref={scrollContainerRef}
-          onScroll={handleScroll}
-        >
-          <div className="chat-container">
-            {messages.length === 0 ? (
-              <WelcomeScreen onSelectPrompt={(prompt) => handleSendMessage(prompt)} />
-            ) : (
-              <MessageList
-                messages={messages}
-                isGenerating={isGenerating}
-                streamingMessageId={streamingMessageId}
-                onRegenerate={handleRegenerateOrRetry}
-                onRetry={handleRegenerateOrRetry}
-                theme={theme}
-              />
-            )}
-          </div>
-        </div>
-
-        {showScrollBtn && (
-          <button
-            type="button"
-            className="scroll-bottom-btn"
-            onClick={() => scrollToBottom('smooth')}
-            title="Scroll to bottom"
-            aria-label="Scroll to bottom"
-          >
-            <ArrowDown size={17} />
-          </button>
-        )}
-
-        <ChatInput
-          value={inputValue}
-          onChange={setInputValue}
-          attachments={attachments}
-          onAddAttachments={handleAddAttachments}
-          onRemoveAttachment={handleRemoveAttachment}
-          imageMode={imageMode}
-          onToggleImageMode={() => setImageMode((prev) => !prev)}
-          onSend={() => handleSendMessage()}
-          onStop={handleStop}
-          onOpenVoiceAssistant={() => {
-            stopSpeech();
-            setVoiceOpen(true);
+          onClick={() => setPersonalizeOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 100,
+            background: 'rgba(0,0,0,0.65)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
           }}
-          isGenerating={isGenerating}
-          disabled={false}
-          onError={(msg) => showToast(msg, 'error')}
-        />
-      </main>
-    </div>
-  );
-}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '460px',
+              background: '#13131f',
+              border: '1px solid rgba(168,85,247,0.35)',
+              borderRadius: '18px',
+              padding: '20px',
+              color: '#fff',
+            }}
+          >
+            <h3 style={{ margin: '0 0 6px', fontSize: '17px' }}>✨ Personalise Wednesday</h3>
+            <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#a1a1aa' }}>
+              Jo bhi yahan likhoge (ya chat mein "hamesha / yaad rakhna" bolkar kahoge), Wednesday har nayi chat mein waisi hi personality aur rules follow karegi.
+            </p>
+            <textarea
+              rows={5}
+              value={personalization}
+              onChange={(e) => setPersonalization(e.target.value)}
+              placeholder="Example: Mere saath ek close bestie ki tarah casual Hinglish mein baat karna, short aur witty replies dena..."
+              style={{
+                width: '100%',
+                borderRadius: '12px',
+                padding: '10px 12px',
+                background: '#0b0b12',
+                border: '1px solid rgba(255,255,255,0.12)',
+                color: '#fff',
+                fontSize: '13px',
+                resize: 'vertical',
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '14px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setPersonalization('');
+                  showToast('Personalisation cleared.', 'success');
+                }}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(239,68,68,0.4)',
+                  background: 'transparent',
+                  color: '#f87171',
+                  fontSize: '13px',
+                  cursor: 'pointer',
+          
