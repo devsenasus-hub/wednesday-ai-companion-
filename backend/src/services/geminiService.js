@@ -162,20 +162,24 @@ async function generateFallbackImage(prompt) {
 
 export async function generateImageFromPrompt(prompt) {
   if (config.hfApiKey && config.hfApiKey.trim()) {
-    const client = getHfClient();
-    const imageBlob = await client.textToImage({
-      model: config.hfImageModel,
-      inputs: prompt,
-      provider: 'auto',
-    });
-    const arrayBuffer = await imageBlob.arrayBuffer();
-    return {
-      image: {
-        mimeType: imageBlob.type || 'image/png',
-        data: Buffer.from(arrayBuffer).toString('base64'),
-      },
-      caption: 'Here is what I painted for you!',
-    };
+    try {
+      const client = getHfClient();
+      const imageBlob = await client.textToImage({
+        model: config.hfImageModel,
+        inputs: prompt,
+        provider: 'auto',
+      });
+      const arrayBuffer = await imageBlob.arrayBuffer();
+      return {
+        image: {
+          mimeType: imageBlob.type || 'image/png',
+          data: Buffer.from(arrayBuffer).toString('base64'),
+        },
+        caption: 'Here is what I painted for you!',
+      };
+    } catch (error) {
+      console.warn('[WEDNESDAY] HF image failed, falling back:', error?.message);
+    }
   }
 
   try {
@@ -201,5 +205,4 @@ export async function generateImageFromPrompt(prompt) {
     return generateFallbackImage(prompt);
   }
   return generateFallbackImage(prompt);
-      }
-    
+}
