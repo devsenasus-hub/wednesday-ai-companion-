@@ -102,43 +102,68 @@ ${personalization}`;
 function needsWebSearch(messages) {
   const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
   const text = (lastUserMsg?.content || '').toLowerCase();
-  return /\b(latest|news|today|current|price|weather|score|yojana|yojna|scheme|update|2026|2025|who is|kya hai|kab|live|result)\b/.test(
+  return /\b(latest|news|today|current|price|weather|score|yojana|yojna|scheme|update|2026|2025|who is|kya hai|kab|live|result|cm|pm|minister|info|information|about|abotu)\b/.test(
     text
   );
+}
+
+async function fetchLiveWebContext(query) {
+  if (!config.tinyfishApiKey || !config.tinyfishApiKey.trim()) return '';
+  try {
+    const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+    const res = await fetch('https://agent.tinyfish.ai/v1/automation/run', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': config.tinyfishApiKey.trim(),
+      },
+      body: JSON.stringify({
+        url: searchUrl,
+        goal: `Extract the top factual search results and key details answering: "${query}". Return concise plain text facts only.`,
+      }),
+    });
+
+    if (!res.ok) return '';
+    const data = await res.json();
+    const resultText =
+      typeof data?.result === 'string'
+        ? data.result
+        : data?.result
+          ? JSON.stringify(data.result)
+          : '';
+
+    return resultText
+      ? `\n\nLive Web Search Results (Use these verified real-world facts to answer accurately; if the topic/scheme does not exist, say so clearly instead of guessing):\n${resultText.slice(0, 3500)}`
+      : '';
+  } catch (err) {
+    console.warn('[WEDNESDAY] TinyFish search failed:', err?.message);
+    return '';
+  }
 }
 
 export async function streamChatResponse(messages, abortSignal, personalization = '') {
   const ai = getClient();
   const contents = formatContents(messages);
-  const instruction = buildSystemInstruction(personalization);
-  const useSearch = needsWebSearch(messages);
+  let instruction = buildSystemInstruction(personalization);
 
-  const runStream = (modelName, enableSearch) =>
-    ai.models.generateContentStream({
-      model: modelName,
-      contents,
-      config: {
-        systemInstruction: instruction,
-        ...(enableSearch ? { tools: [{ googleSearch: {} }] } : {}),
-        abortSignal,
-      },
-    });
-
-  try {
-    return await runStream(config.geminiModel, useSearch);
-  } catch (err) {
-    const msg = (err?.message || '').toLowerCase();
-    if (
-      err?.name === 'AbortError' ||
-      msg.includes('api key') ||
-      msg.includes('401') ||
-      msg.includes('403')
-    ) {
-      throw err;
+  if (needsWebSearch(messages)) {
+    const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
+    const webContext = await fetchLiveWebContext(lastUserMsg?.content || '');
+    if (webContext) {
+      instruction += webContext;
     }
-    return runStream('gemini-2.5-flash', false);
   }
+
+  return ai.models.generateContentStream({
+    model: config.geminiModel,
+    contents,
+    config: {
+      systemInstruction: instruction,
+      abortSignal,
+    },
+  });
 }
+
 
 async function generateFallbackImage(prompt) {
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=768&height=768&nologo=true`;
