@@ -10,6 +10,7 @@ export const config = {
   geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
   geminiImageModel: process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image',
   hfApiKey: process.env.HF_API_KEY || '',
+    tinyfishApiKey: process.env.TINYFISH_API_KEY || '',
   hfImageModel: process.env.HF_IMAGE_MODEL || 'black-forest-labs/FLUX.1-schnell',
   cfAccountId: process.env.CF_ACCOUNT_ID || '',
   cfApiToken: process.env.CF_API_TOKEN || '',
